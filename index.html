@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rick y Morty — Navegador de Personajes</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+  <style>
+    body {
+      background: linear-gradient(180deg, #0f172a 0%, #07122b 100%);
+      color: #e6eef8;
+      min-height: 100vh;
+      padding-bottom: 4rem;
+    }
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .card-body, .card-title, .card-body p, .card-body small {
+      color: #ffffff !important;
+    }
+    .status-dot {
+      display:inline-block;
+      width:10px;
+      height:10px;
+      border-radius:50%;
+      margin-right:6px;
+      vertical-align:middle;
+    }
+    .status-alive { background: #2dd4bf; }
+    .status-dead  { background: #fb7185; }
+    .status-unknown { background: #94a3b8; }
+    .character-img {
+      background: linear-gradient(0deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+      object-fit: cover;
+      width: 100%;
+      height: 220px;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .placeholder {
+      color: #ffffff !important;
+    }
+    #resultInfo, span#resultInfo, .row span#resultInfo, .col-12 span#resultInfo {
+      color: #ffffff !important;
+      font-weight: 500 !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+    .row .col-12 span {
+      color: #ffffff !important;
+    }
+    .modal-body, .modal-body ul, .modal-body li, .modal-body p, .modal-body span {
+      color: #ffffff !important;
+    }
+    .modal-title, #modalName {
+      color: #ffffff !important;
+    }
+    #modalCreated, #modalStatus, #modalSpecies, #modalType, #modalGender, #modalOrigin, #modalLocation, #modalEpisodes {
+      color: #ffffff !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+    p#modalCreated, .modal-body p#modalCreated {
+      color: #ffffff !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      display: block !important;
+    }
+    .loading-spinner {
+      margin-top: 4rem;
+    }
+    .navbar-brand small { 
+      display:block; 
+      font-size:0.7rem; 
+      color:#bcd3ff; 
+    }
+    .search-input-width {
+      min-width: 260px;
+    }
+    .text-white-visible {
+      color: #ffffff !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-transparent px-3">
+    <a class="navbar-brand d-flex align-items-center" href="#">
+      <img src="https://rickandmortyapi.com/icons/icon-192x192.png" width="36" height="36" class="me-2" alt="R&M">
+      <div>
+        Navegador Rick &amp; Morty
+        <small>Consumir la API pública • Demo</small>
+      </div>
+    </a>
+
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <input id="searchInput" class="form-control form-control-sm search-input-width" placeholder="Buscar personajes por nombre...">
+      <button id="clearSearch" class="btn btn-sm btn-outline-light">Limpiar</button>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div class="row mb-3">
+      <div class="col-12 d-flex justify-content-between align-items-center">
+        <div>
+          <span id="resultInfo" class="text-white-visible">Cargando personajes...</span>
+        </div>
+        <div class="d-flex gap-2">
+          <select id="statusFilter" class="form-select form-select-sm">
+            <option value="">Todos los estados</option>
+            <option value="alive">Vivo</option>
+            <option value="dead">Muerto</option>
+            <option value="unknown">Desconocido</option>
+          </select>
+          <select id="speciesFilter" class="form-select form-select-sm">
+            <option value="">Todas las especies</option>
+            <option value="Human">Humano</option>
+            <option value="Alien">Alienígena</option>
+            <option value="Humanoid">Humanoide</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="charactersGrid" class="row g-3">
+    </div>
+
+    <div id="loading" class="text-center loading-spinner">
+      <div class="spinner-border text-light" role="status"></div>
+    </div>
+
+    <nav aria-label="Navegación de páginas" class="mt-4">
+      <ul id="pagination" class="pagination justify-content-center">
+      </ul>
+    </nav>
+  </main>
+
+  <div class="modal fade" id="characterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content bg-dark text-light">
+        <div class="modal-header border-0">
+          <h5 id="modalName" class="modal-title"></h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <img id="modalImage" src="" alt="" class="img-fluid rounded">
+            </div>
+            <div class="col-md-8">
+              <ul class="list-unstyled">
+                <li><strong>Estado:</strong> <span id="modalStatus"></span></li>
+                <li><strong>Especie:</strong> <span id="modalSpecies"></span></li>
+                <li><strong>Tipo:</strong> <span id="modalType"></span></li>
+                <li><strong>Género:</strong> <span id="modalGender"></span></li>
+                <li><strong>Origen:</strong> <span id="modalOrigin"></span></li>
+                <li><strong>Ubicación:</strong> <span id="modalLocation"></span></li>
+                <li><strong>Episodios:</strong> <span id="modalEpisodes"></span></li>
+              </ul>
+              <p class="mt-3 text-white-visible" id="modalCreated"></p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button class="btn btn-outline-light" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    const API_BASE = 'https://rickandmortyapi.com/api/character';
+
+    const grid = document.getElementById('charactersGrid');
+    const loadingEl = document.getElementById('loading');
+    const paginationEl = document.getElementById('pagination');
+    const resultInfo = document.getElementById('resultInfo');
+
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearch');
+    const statusFilter = document.getElementById('statusFilter');
+    const speciesFilter = document.getElementById('speciesFilter');
+
+    let currentUrl = API_BASE;
+    let currentPage = 1;
+    let lastResponseInfo = null;
+
+    const modal = new bootstrap.Modal(document.getElementById('characterModal'));
+    const modalName = document.getElementById('modalName');
+    const modalImage = document.getElementById('modalImage');
+    const modalStatus = document.getElementById('modalStatus');
+    const modalSpecies = document.getElementById('modalSpecies');
+    const modalType = document.getElementById('modalType');
+    const modalGender = document.getElementById('modalGender');
+    const modalOrigin = document.getElementById('modalOrigin');
+    const modalLocation = document.getElementById('modalLocation');
+    const modalEpisodes = document.getElementById('modalEpisodes');
+    const modalCreated = document.getElementById('modalCreated');
+
+    function debounce(fn, wait = 350) {
+      let t;
+      return (...args) => {
+        clearTimeout(t);
+        t = setTimeout(() => fn(...args), wait);
+      };
+    }
+
+    function buildQuery(page = 1) {
+      const params = new URLSearchParams();
+      params.set('page', page);
+      const q = searchInput.value.trim();
+      if (q) params.set('name', q);
+      const s = statusFilter.value;
+      if (s) params.set('status', s);
+      const sp = speciesFilter.value;
+      if (sp) params.set('species', sp);
+      return params.toString();
+    }
+
+    async function fetchCharacters(page = 1) {
+      const query = buildQuery(page);
+      const url = `${API_BASE}?${query}`;
+      showLoading(true);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          if (res.status === 404) {
+            grid.innerHTML = '<div class="col-12 text-center py-5"><p class="placeholder">No se encontraron personajes con esos filtros.</p></div>';
+            paginationEl.innerHTML = '';
+            resultInfo.textContent = 'Sin resultados';
+            lastResponseInfo = null;
+            showLoading(false);
+            return;
+          }
+          throw new Error('Network response not ok');
+        }
+        const json = await res.json();
+        lastResponseInfo = json.info;
+        renderCharacters(json.results || []);
+        renderPagination(json.info);
+        resultInfo.textContent = `Mostrando página ${page} • ${json.info.count} resultados`;
+      } catch (err) {
+        console.error(err);
+        grid.innerHTML = `<div class="col-12 text-center py-5"><p class="text-danger">Error al obtener personajes. Revisa la consola.</p></div>`;
+        paginationEl.innerHTML = '';
+        resultInfo.textContent = 'Error';
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function showLoading(show) {
+      loadingEl.style.display = show ? 'block' : 'none';
+    }
+
+    function renderCharacters(chars) {
+      if (!chars || chars.length === 0) {
+        grid.innerHTML = '<div class="col-12 text-center py-5"><p class="placeholder">No hay personajes para mostrar.</p></div>';
+        return;
+      }
+      grid.innerHTML = chars.map(ch => cardHtml(ch)).join('');
+      document.querySelectorAll('.btn-open-details').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = btn.dataset.id;
+          const character = chars.find(c => String(c.id) === id);
+          openModal(character);
+        });
+      });
+    }
+
+    function cardHtml(ch) {
+      const statusClass = ch.status === 'Alive' ? 'status-alive' : ch.status === 'Dead' ? 'status-dead' : 'status-unknown';
+      const statusText = ch.status === 'Alive' ? 'Vivo' : ch.status === 'Dead' ? 'Muerto' : 'Desconocido';
+      const genderText = ch.gender === 'Male' ? 'Masculino' : ch.gender === 'Female' ? 'Femenino' : ch.gender === 'Genderless' ? 'Sin género' : ch.gender;
+      return `
+        <div class="col-sm-6 col-md-4 col-lg-3">
+          <div class="card h-100 shadow-sm">
+            <img src="${escapeHtml(ch.image)}" alt="${escapeHtml(ch.name)}" class="character-img rounded-top">
+            <div class="card-body d-flex flex-column">
+              <h6 class="card-title mb-1">${escapeHtml(ch.name)}</h6>
+              <p class="mb-1 small">${escapeHtml(ch.species)} • ${escapeHtml(genderText)}</p>
+              <p class="mb-2">
+                <span class="status-dot ${statusClass}"></span>
+                <small>${escapeHtml(statusText)}</small>
+              </p>
+              <div class="mt-auto d-flex justify-content-between align-items-center">
+                <button class="btn btn-sm btn-outline-light btn-open-details" data-id="${ch.id}">Detalles</button>
+                <a href="${escapeHtml(ch.url)}" target="_blank" class="btn btn-sm btn-light">API</a>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderPagination(info) {
+      if (!info) {
+        paginationEl.innerHTML = '';
+        return;
+      }
+      const pages = info.pages;
+      const current = currentPage;
+      const maxButtons = 7;
+      let start = Math.max(1, current - Math.floor(maxButtons / 2));
+      let end = Math.min(pages, start + maxButtons - 1);
+      start = Math.max(1, end - maxButtons + 1);
+
+      const items = [];
+
+      items.push(`<li class="page-item ${!info.prev ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current-1}">Anterior</a></li>`);
+
+      if (start > 1) {
+        items.push(`<li class="page-item"><a class="page-link" href="#" data-page="1">1</a></li>`);
+        if (start > 2) items.push(`<li class="page-item disabled"><span class="page-link">…</span></li>`);
+      }
+
+      for (let p = start; p <= end; p++) {
+        items.push(`<li class="page-item ${p===current ? 'active' : ''}"><a class="page-link" href="#" data-page="${p}">${p}</a></li>`);
+      }
+
+      if (end < pages) {
+        if (end < pages-1) items.push(`<li class="page-item disabled"><span class="page-link">…</span></li>`);
+        items.push(`<li class="page-item"><a class="page-link" href="#" data-page="${pages}">${pages}</a></li>`);
+      }
+
+      items.push(`<li class="page-item ${!info.next ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current+1}">Siguiente</a></li>`);
+
+      paginationEl.innerHTML = items.join('');
+      paginationEl.querySelectorAll('.page-link[data-page]').forEach(a => {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          const page = Number(a.dataset.page);
+          if (Number.isNaN(page) || page < 1) return;
+          if (page === currentPage) return;
+          currentPage = page;
+          fetchCharacters(currentPage);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+    }
+
+    function openModal(character) {
+      if (!character) return;
+      modalName.textContent = character.name;
+      modalImage.src = character.image;
+      const statusClass = character.status === 'Alive' ? 'status-alive' : character.status === 'Dead' ? 'status-dead' : 'status-unknown';
+      const statusText = character.status === 'Alive' ? 'Vivo' : character.status === 'Dead' ? 'Muerto' : 'Desconocido';
+      modalStatus.innerHTML = `<span class="status-dot ${statusClass}"></span> ${statusText}`;
+      modalSpecies.textContent = character.species;
+      modalType.textContent = character.type || '—';
+      const genderText = character.gender === 'Male' ? 'Masculino' : character.gender === 'Female' ? 'Femenino' : character.gender === 'Genderless' ? 'Sin género' : character.gender;
+      modalGender.textContent = genderText;
+      modalOrigin.textContent = character.origin?.name || '—';
+      modalLocation.textContent = character.location?.name || '—';
+      modalEpisodes.textContent = character.episode?.length ?? 0;
+      modalCreated.textContent = 'Creado: ' + new Date(character.created).toLocaleString('es-ES');
+      modal.show();
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/[&<>"']/g, function (m) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+      });
+    }
+
+    searchInput.addEventListener('input', debounce(() => {
+      currentPage = 1;
+      fetchCharacters(1);
+    }, 400));
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      currentPage = 1;
+      fetchCharacters(1);
+    });
+
+    statusFilter.addEventListener('change', () => {
+      currentPage = 1;
+      fetchCharacters(1);
+    });
+
+    speciesFilter.addEventListener('change', () => {
+      currentPage = 1;
+      fetchCharacters(1);
+    });
+
+    fetchCharacters(1);
+
+    searchInput.addEventListener('keyup', (e) => {
+      if (e.key === 'Enter') {
+        currentPage = 1;
+        fetchCharacters(1);
+      }
+    });
+
+  </script>
+</body>
+</html>
